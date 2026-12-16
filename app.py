@@ -95,7 +95,10 @@ try:
     evaluation_predictions, evaluation_metrics = cached_evaluation(
         sales, validation_days
     )
-    future_forecast = cached_future_forecast(sales, forecast_horizon)
+    planning_forecast = cached_future_forecast(sales, max(forecast_horizon, lead_time))
+    future_forecast = planning_forecast.loc[
+        planning_forecast["forecast_step"] <= forecast_horizon
+    ].copy()
 except (ValueError, TypeError, pd.errors.ParserError) as exc:
     st.error(f"Could not prepare the analysis: {exc}")
     st.stop()
@@ -191,7 +194,7 @@ with tab_forecast:
 with tab_inventory:
     st.subheader("SKU-level replenishment recommendations")
     st.write(
-        "Recommendations combine lead-time demand, a days-of-demand safety buffer, "
+        "Recommendations combine forecasted lead-time demand, a days-of-demand safety buffer, "
         "and recent demand variability. They are estimates based on the inputs below."
     )
     if inventory_file is not None:
@@ -208,6 +211,14 @@ with tab_inventory:
     sku_summary = sales.groupby(["store_id", "product_id"], as_index=False).agg(
         average_daily_demand=("sales", "mean"),
         demand_std_dev=("sales", lambda values: values.tail(28).std(ddof=0)),
+    )
+    lead_demand = (
+        planning_forecast.loc[planning_forecast["forecast_step"] <= lead_time]
+        .groupby(["store_id", "product_id"], as_index=False)["prediction"].sum()
+        .rename(columns={"prediction": "forecast_lead_time_demand"})
+    )
+    sku_summary = sku_summary.merge(
+        lead_demand, on=["store_id", "product_id"], how="left", validate="one_to_one"
     )
     if not inventory.empty:
         known_skus = sku_summary[["store_id", "product_id"]].drop_duplicates()
@@ -228,7 +239,7 @@ with tab_inventory:
     rows = []
     for row in sku_summary.itertuples(index=False):
         result = reorder_recommendation(
-            average_daily_demand=float(row.average_daily_demand),
+            average_daily_demand=float(row.forecast_lead_time_demand) / lead_time,
             lead_time_days=int(lead_time),
             current_stock=float(row.current_stock),
             safety_stock_days=float(safety_days),
@@ -238,7 +249,8 @@ with tab_inventory:
         rows.append({
             "store_id": row.store_id,
             "product_id": row.product_id,
-            "avg_daily_demand": round(row.average_daily_demand, 2),
+            "historical_avg_daily_demand": round(row.average_daily_demand, 2),
+            "forecast_lead_time_demand": round(row.forecast_lead_time_demand, 2),
             "recent_demand_std": round(row.demand_std_dev or 0.0, 2),
             "current_stock": row.current_stock,
             "days_of_cover": result["days_of_cover"],
