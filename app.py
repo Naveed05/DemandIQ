@@ -66,7 +66,7 @@ with st.sidebar:
     st.header("Forecast settings")
     days = st.slider("Demo history (days)", 90, 365, 240, 15)
     validation_days = st.slider("Validation window (days)", 7, 56, 28, 7)
-    forecast_horizon = st.slider("Forecast horizon (days)", 7, 28, 14, 7)
+    forecast_horizon = st.selectbox("Forecast horizon (days)", [7, 14, 30, 90], index=1)
     st.divider()
     st.header("Inventory policy")
     lead_time = st.slider("Supplier lead time (days)", 1, 30, 7)
