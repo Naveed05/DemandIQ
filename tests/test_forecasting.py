@@ -139,3 +139,14 @@ def test_random_forest_strategy_preserves_all_series_model_option():
 def test_recursive_forecast_rejects_unknown_strategy():
     with pytest.raises(ValueError, match="strategy must be"):
         forecast_demand(sales_history(), horizon_days=2, strategy="unknown")
+
+
+@pytest.mark.parametrize("horizon", [7, 14, 30, 90])
+def test_supported_dashboard_horizons_cover_each_future_day(horizon):
+    history = intermittent_sales_history()
+    result = forecast_demand(history, horizon_days=horizon)
+    assert result["forecast_step"].tolist() == list(range(1, horizon + 1))
+    assert result["date"].tolist() == list(pd.date_range(
+        history["date"].max() + pd.Timedelta(days=1), periods=horizon, freq="D"
+    ))
+    assert result["prediction"].ge(0).all()
