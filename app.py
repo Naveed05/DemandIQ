@@ -15,9 +15,10 @@ if str(ROOT / "src") not in sys.path:
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from demandiq.backtesting import backtest_horizon
 from demandiq.benchmark import build_benchmark_report, build_benchmark_summary
 from demandiq.data import validate_inventory_frame, validate_sales_frame
-from demandiq.forecasting import evaluate_forecast, forecast_demand
+from demandiq.forecasting import forecast_demand
 from demandiq.inventory import reorder_recommendation
 from scripts.make_demo_data import generate_demo_sales
 
@@ -27,8 +28,7 @@ def cached_evaluation(
     sales_frame: pd.DataFrame, validation_window: int
 ) -> tuple[pd.DataFrame, dict[str, float]]:
     """Cache validation predictions and metrics for unchanged data/settings."""
-    result = evaluate_forecast(sales_frame, validation_days=validation_window)
-    return result.predictions, result.metrics
+    return backtest_horizon(sales_frame, horizon_days=validation_window)
 
 
 @st.cache_data(show_spinner=False, max_entries=8)
@@ -92,9 +92,6 @@ try:
         sales = generate_demo_sales(days=days)
         data_label = "Synthetic demonstration data"
 
-    evaluation_predictions, evaluation_metrics = cached_evaluation(
-        sales, validation_days
-    )
     planning_forecast = cached_future_forecast(sales, max(forecast_horizon, lead_time))
     future_forecast = planning_forecast.loc[
         planning_forecast["forecast_step"] <= forecast_horizon
@@ -106,21 +103,24 @@ except (ValueError, TypeError, pd.errors.ParserError) as exc:
 st.caption(f"Data source: **{data_label}** · {sales['store_id'].nunique()} locations · "
            f"{sales['product_id'].nunique()} products · {len(sales):,} daily rows")
 
-model_wape = evaluation_metrics["wape"]
-seasonal_wape = evaluation_metrics["seasonal_naive_wape"]
-improvement = (
-    (seasonal_wape - model_wape) / seasonal_wape * 100
-    if seasonal_wape > 0 else 0.0
-)
-metric_cols = st.columns(4)
-metric_cols[0].metric("Random Forest MAE", f"{evaluation_metrics['mae']:.2f} units")
-metric_cols[1].metric("Random Forest RMSE", f"{evaluation_metrics['rmse']:.2f} units")
-metric_cols[2].metric("Random Forest WAPE", f"{model_wape:.1%}")
-metric_cols[3].metric(
-    "vs 7-day baseline",
-    f"{improvement:+.1f}%",
-    help="Positive means lower WAPE than the seasonal-naive baseline on this holdout.",
-)
+evaluation_predictions = None
+try:
+    evaluation_predictions, evaluation_metrics = cached_evaluation(sales, forecast_horizon)
+except ValueError as exc:
+    st.warning(f"Horizon evaluation unavailable: {exc}")
+else:
+    model_wape = evaluation_metrics["wape"]
+    metric_cols = st.columns(4)
+    metric_cols[0].metric("Adaptive MAE", f"{evaluation_metrics['mae']:.2f} units")
+    metric_cols[1].metric("Adaptive RMSE", f"{evaluation_metrics['rmse']:.2f} units")
+    metric_cols[2].metric("Adaptive WAPE", "N/A" if pd.isna(model_wape) else f"{model_wape:.1%}")
+    metric_cols[3].metric("Series coverage", f"{evaluation_metrics['coverage']:.1%}")
+    st.caption(
+        f"Fixed-origin {forecast_horizon}-day holdout: "
+        f"{int(evaluation_metrics['eligible_series'])} of "
+        f"{int(evaluation_metrics['total_series'])} series scored. "
+        "No holdout sales are used to generate predictions."
+    )
 
 if uploaded_file is None:
     st.info(
@@ -129,8 +129,7 @@ if uploaded_file is None:
     )
 else:
     st.info(
-        "Validation is a chronological rolling one-step-ahead holdout: actual earlier "
-        "validation days are available as lag inputs for later validation days. "
+        "Dashboard validation uses a fixed-origin holdout matching the forecast horizon. "
         "Future forecasts use a per-SKU adaptive policy from full history: Random Forest is "
         "recursive for smooth/erratic demand, Croston SBA is used for intermittent/lumpy "
         "demand, and no-demand histories receive zero forecasts."
@@ -151,20 +150,19 @@ with tab_forecast:
         )
     with validation_col:
         st.subheader("Validation performance")
-        comparison = evaluation_predictions.groupby("date", as_index=False)[
-            ["sales", "prediction", "seasonal_naive_prediction"]
-        ].sum()
-        comparison = comparison.rename(
-            columns={"sales": "Actual", "prediction": "Random Forest",
-                     "seasonal_naive_prediction": "7-day seasonal naive"}
-        )
-        long_comparison = comparison.melt(
-            id_vars="date", var_name="series", value_name="units"
-        )
-        st.plotly_chart(
-            px.line(long_comparison, x="date", y="units", color="series"),
-            use_container_width=True,
-        )
+        if evaluation_predictions is not None:
+            comparison = evaluation_predictions.groupby("date", as_index=False)[
+                ["sales", "prediction"]
+            ].sum().rename(columns={"sales": "Actual", "prediction": "Adaptive forecast"})
+            long_comparison = comparison.melt(
+                id_vars="date", var_name="series", value_name="units"
+            )
+            st.plotly_chart(
+                px.line(long_comparison, x="date", y="units", color="series"),
+                use_container_width=True,
+            )
+        else:
+            st.info("More historical data is needed to score this horizon.")
 
     st.subheader(f"Adaptive future demand · next {forecast_horizon} days")
     future_daily = future_forecast.groupby("date", as_index=False)["prediction"].sum()
@@ -283,7 +281,8 @@ with tab_inventory:
     )
 
 with tab_method:
-    st.subheader("Forecast model comparison")
+    st.subheader("One-step benchmark comparison")
+    st.caption("Separate rolling one-step benchmark; not the multi-day dashboard evaluation.")
     with st.spinner("Evaluating forecasting strategies..."):
         benchmark_report, _, per_series_benchmark = cached_benchmark_report(
             sales, validation_days
