@@ -65,7 +65,7 @@ with st.sidebar:
     st.divider()
     st.header("Forecast settings")
     days = st.slider("Demo history (days)", 90, 365, 240, 15)
-    validation_days = st.slider("Validation window (days)", 7, 56, 28, 7)
+    validation_days = st.slider("One-step benchmark window (days)", 7, 56, 28, 7)
     forecast_horizon = st.selectbox("Forecast horizon (days)", [7, 14, 30, 90], index=1)
     st.divider()
     st.header("Inventory policy")
@@ -283,31 +283,32 @@ with tab_inventory:
 with tab_method:
     st.subheader("One-step benchmark comparison")
     st.caption("Separate rolling one-step benchmark; not the multi-day dashboard evaluation.")
-    with st.spinner("Evaluating forecasting strategies..."):
-        benchmark_report, _, per_series_benchmark = cached_benchmark_report(
-            sales, validation_days
+    if st.checkbox("Run optional one-step benchmark", value=False):
+        with st.spinner("Evaluating forecasting strategies..."):
+            benchmark_report, _, per_series_benchmark = cached_benchmark_report(
+                sales, validation_days
+            )
+        benchmark_metrics = (
+            pd.DataFrame(benchmark_report["metrics"])
+            .rename_axis("method")
+            .reset_index()
         )
-    benchmark_metrics = (
-        pd.DataFrame(benchmark_report["metrics"])
-        .rename_axis("method")
-        .reset_index()
-    )
-    st.dataframe(benchmark_metrics, use_container_width=True, hide_index=True)
-    st.caption(
-        "Adaptive benchmark selection uses pre-validation demand patterns only; holdout errors "
-        "never choose the method. Future forecasts apply the same policy using each SKU's "
-        "full observed history."
-    )
-    st.subheader("Per-SKU demand pattern and selected method")
-    st.dataframe(per_series_benchmark, use_container_width=True, hide_index=True)
-    st.download_button(
-        "Download per-SKU benchmark results",
-        data=per_series_benchmark.to_csv(index=False).encode("utf-8"),
-        file_name="demandiq_per_sku_benchmark.csv",
-        mime="text/csv",
-    )
-    with st.expander("Benchmark interpretation"):
-        st.markdown(build_benchmark_summary(benchmark_report))
+        st.dataframe(benchmark_metrics, use_container_width=True, hide_index=True)
+        st.caption(
+            "Adaptive benchmark selection uses pre-validation demand patterns only; holdout errors "
+            "never choose the method. Future forecasts apply the same policy using each SKU's "
+            "full observed history."
+        )
+        st.subheader("Per-SKU demand pattern and selected method")
+        st.dataframe(per_series_benchmark, use_container_width=True, hide_index=True)
+        st.download_button(
+            "Download per-SKU benchmark results",
+            data=per_series_benchmark.to_csv(index=False).encode("utf-8"),
+            file_name="demandiq_per_sku_benchmark.csv",
+            mime="text/csv",
+        )
+        with st.expander("Benchmark interpretation"):
+            st.markdown(build_benchmark_summary(benchmark_report))
 
     st.divider()
     st.subheader("How DemandIQ works")
