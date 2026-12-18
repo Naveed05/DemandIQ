@@ -25,6 +25,19 @@
 
 **MVP release status: complete.** CI verifies tests, lint, the synthetic-data benchmark workflow, Docker image construction, and a running-container HTTP health probe. The synthetic dataset is for reproducible functional validation only; it is not evidence of real-world forecasting accuracy.
 
+## Expanded v1.0 acceptance checklist
+
+- [x] 7/14/30/90-day future forecast selection and forecast-based lead-time replenishment
+- [x] Fixed-origin horizon evaluation engine with series coverage
+- [ ] Verify dashboard horizon evaluation and insufficient-history behavior
+- [ ] Validate uncertainty on independent historical origins
+- [ ] CSV/Excel column mapping, templates, inventory alerts and exports
+- [ ] Reproduce real-data horizon benchmarks and document error and coverage
+- [ ] Verify end-to-end acceptance tests, Docker runtime and deployment path
+- [ ] Publish release notes after all acceptance checks pass
+
+The original MVP status does not certify the expanded v1.0 release.
+
 ## Optional extensions — outside the MVP release scope
 
 - [x] Run and publish a measured benchmark using the downloaded UCI Online Retail workbook. The committed report covers the top 100 eligible UK products and explicitly records the preprocessing and evaluation assumptions.
