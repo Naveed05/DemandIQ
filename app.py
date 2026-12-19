@@ -81,6 +81,18 @@ with st.sidebar:
         type=["csv", "xlsx"],
         help="Required: store_id, product_id, current_stock. One unique row per store/SKU.",
     )
+    st.download_button(
+        "Download sales template",
+        "date,store_id,product_id,sales\n2026-01-01,S1,P1,4\n2026-01-02,S1,P1,0\n",
+        file_name="sales_template.csv",
+        mime="text/csv",
+    )
+    st.download_button(
+        "Download inventory template",
+        "store_id,product_id,current_stock\nS1,P1,20\n",
+        file_name="inventory_template.csv",
+        mime="text/csv",
+    )
     st.divider()
     st.header("Forecast settings")
     days = st.slider("Demo history (days)", 90, 365, 240, 15)
