@@ -20,6 +20,7 @@ from demandiq.benchmark import build_benchmark_report, build_benchmark_summary
 from demandiq.data import validate_inventory_frame, validate_sales_frame
 from demandiq.forecasting import forecast_demand
 from demandiq.inventory import reorder_recommendation
+from demandiq.uploads import map_columns, read_upload
 from scripts.make_demo_data import generate_demo_sales
 
 
@@ -46,6 +47,24 @@ def cached_benchmark_report(
     """Cache benchmark outputs for unchanged data and validation settings."""
     return build_benchmark_report(sales_frame, validation_days=validation_window)
 
+def mapped_upload(upload, fields: list[str], prefix: str) -> pd.DataFrame:
+    """Let users map source headers to the canonical schema."""
+    frame = read_upload(upload, upload.name)
+    columns = list(frame.columns)
+    if len(columns) < len(fields):
+        raise ValueError("The uploaded table has too few columns.")
+    mapping = {}
+    with st.sidebar.expander(f"{prefix} column mapping", expanded=True):
+        for field in fields:
+            mapping[field] = st.selectbox(
+                field, columns, index=columns.index(field) if field in columns else None,
+                key=f"{prefix}_{field}",
+            )
+    if any(value is None for value in mapping.values()):
+        raise ValueError("Select a source column for every required field.")
+    return map_columns(frame, mapping)
+
+
 st.set_page_config(page_title="DemandIQ | Retail Intelligence", page_icon="📦", layout="wide")
 st.title("📦 DemandIQ")
 st.caption("Retail demand forecasting · Model evaluation · Inventory replenishment")
@@ -53,13 +72,13 @@ st.caption("Retail demand forecasting · Model evaluation · Inventory replenish
 with st.sidebar:
     st.header("Data")
     uploaded_file = st.file_uploader(
-        "Daily sales CSV",
-        type=["csv"],
+        "Daily sales CSV or Excel",
+        type=["csv", "xlsx"],
         help="Required: date, store_id, product_id, sales. Include every calendar day per SKU.",
     )
     inventory_file = st.file_uploader(
-        "Optional inventory CSV",
-        type=["csv"],
+        "Optional inventory CSV or Excel",
+        type=["csv", "xlsx"],
         help="Required: store_id, product_id, current_stock. One unique row per store/SKU.",
     )
     st.divider()
@@ -86,7 +105,9 @@ with st.sidebar:
 
 try:
     if uploaded_file is not None:
-        sales = validate_sales_frame(pd.read_csv(uploaded_file))
+        sales = validate_sales_frame(
+            mapped_upload(uploaded_file, ["date", "store_id", "product_id", "sales"], "Sales")
+        )
         data_label = "Uploaded sales data"
     else:
         sales = generate_demo_sales(days=days)
@@ -197,8 +218,12 @@ with tab_inventory:
     )
     if inventory_file is not None:
         try:
-            inventory = validate_inventory_frame(pd.read_csv(inventory_file))
-            stock_source = "uploaded inventory CSV"
+            inventory = validate_inventory_frame(
+                mapped_upload(
+                    inventory_file, ["store_id", "product_id", "current_stock"], "Inventory"
+                )
+            )
+            stock_source = "uploaded inventory"
         except (ValueError, TypeError, pd.errors.ParserError) as exc:
             st.error(f"Invalid inventory file: {exc}")
             st.stop()
