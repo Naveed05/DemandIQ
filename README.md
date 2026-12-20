@@ -98,7 +98,7 @@ docker compose down
 
 ## Sales data format
 
-Upload a CSV with exactly one observation per calendar day for each store/product series. Required columns:
+Upload a CSV or XLSX (first worksheet) with exactly one observation per calendar day for each store/product series. Required columns:
 
 | Column | Meaning |
 | --- | --- |
@@ -116,11 +116,13 @@ date,store_id,product_id,sales
 2026-01-03,STORE_01,SKU_001,15
 ```
 
+Use the sidebar column mapping if your source headers differ. Store and SKU identifiers with leading zeros must be stored as text in Excel, not merely formatted as numbers.
+
 Include explicit zero-sales rows when no sales genuinely occurred. A missing record is ambiguous and is rejected rather than silently interpreted as zero. Duplicate date/store/product records are rejected. At least 29 calendar days per series are needed for the lag features; longer histories are strongly recommended.
 
 ## Inventory data format
 
-Optionally upload an inventory CSV to replace the fallback stock assumption for matching SKUs:
+Optionally upload an inventory CSV or XLSX to replace the fallback stock assumption for matching SKUs:
 
 | Column | Meaning |
 | --- | --- |
