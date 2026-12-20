@@ -2,10 +2,10 @@
 
 from pathlib import Path
 from typing import BinaryIO
+from zipfile import BadZipFile
 
 import pandas as pd
 from openpyxl.utils.exceptions import InvalidFileException
-from zipfile import BadZipFile
 
 
 def read_upload(source: BinaryIO, filename: str) -> pd.DataFrame:
