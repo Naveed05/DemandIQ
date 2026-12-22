@@ -83,7 +83,12 @@ with st.sidebar:
     )
     st.download_button(
         "Download sales template",
-        "date,store_id,product_id,sales\n2026-01-01,S1,P1,4\n2026-01-02,S1,P1,0\n",
+        pd.DataFrame({
+            "date": pd.date_range("2026-01-01", periods=240, freq="D"),
+            "store_id": "S1",
+            "product_id": "P1",
+            "sales": [4 + day % 7 for day in range(240)],
+        }).to_csv(index=False),
         file_name="sales_template.csv",
         mime="text/csv",
     )
