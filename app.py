@@ -284,6 +284,12 @@ with tab_inventory:
     sku_summary = sku_summary.merge(
         inventory, on=["store_id", "product_id"], how="left"
     )
+    sku_summary["stock_source"] = sku_summary["current_stock"].notna().map(
+        {True: "uploaded", False: "scenario"}
+    )
+    missing_stock = int(sku_summary["stock_source"].eq("scenario").sum())
+    if inventory_file is not None and missing_stock:
+        st.warning(f"{missing_stock} SKU(s) use scenario stock rather than uploaded stock.")
     sku_summary["current_stock"] = sku_summary["current_stock"].fillna(fallback_stock)
 
     rows = []
@@ -303,6 +309,7 @@ with tab_inventory:
             "forecast_lead_time_demand": round(row.forecast_lead_time_demand, 2),
             "recent_demand_std": round(row.demand_std_dev or 0.0, 2),
             "current_stock": row.current_stock,
+            "stock_source": row.stock_source,
             "days_of_cover": result["days_of_cover"],
             "reorder_point": result["reorder_point"],
             "suggested_order_qty": result["order_quantity"],
