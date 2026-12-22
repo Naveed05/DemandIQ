@@ -197,6 +197,21 @@ with tab_forecast:
         else:
             st.info("More historical data is needed to score this horizon.")
 
+    if evaluation_predictions is not None:
+        st.download_button(
+            "Download horizon evaluation predictions",
+            evaluation_predictions.to_csv(index=False).encode("utf-8"),
+            file_name="demandiq_horizon_predictions.csv",
+            mime="text/csv",
+        )
+        st.download_button(
+            "Download horizon evaluation metrics",
+            pd.DataFrame([{"horizon_days": forecast_horizon, **evaluation_metrics}])
+            .to_csv(index=False).encode("utf-8"),
+            file_name="demandiq_horizon_metrics.csv",
+            mime="text/csv",
+        )
+
     st.subheader(f"Adaptive future demand · next {forecast_horizon} days")
     future_daily = future_forecast.groupby("date", as_index=False)["prediction"].sum()
     future_daily = future_daily.rename(columns={"prediction": "forecast_units"})
