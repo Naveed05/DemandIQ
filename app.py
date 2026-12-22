@@ -83,7 +83,12 @@ with st.sidebar:
     )
     st.download_button(
         "Download sales template",
-        "date,store_id,product_id,sales\n2026-01-01,S1,P1,4\n2026-01-02,S1,P1,0\n",
+        pd.DataFrame({
+            "date": pd.date_range("2026-01-01", periods=240, freq="D"),
+            "store_id": "S1",
+            "product_id": "P1",
+            "sales": [4 + day % 7 for day in range(240)],
+        }).to_csv(index=False),
         file_name="sales_template.csv",
         mime="text/csv",
     )
@@ -197,6 +202,21 @@ with tab_forecast:
         else:
             st.info("More historical data is needed to score this horizon.")
 
+    if evaluation_predictions is not None:
+        st.download_button(
+            "Download horizon evaluation predictions",
+            evaluation_predictions.to_csv(index=False).encode("utf-8"),
+            file_name="demandiq_horizon_predictions.csv",
+            mime="text/csv",
+        )
+        st.download_button(
+            "Download horizon evaluation metrics",
+            pd.DataFrame([{"horizon_days": forecast_horizon, **evaluation_metrics}])
+            .to_csv(index=False).encode("utf-8"),
+            file_name="demandiq_horizon_metrics.csv",
+            mime="text/csv",
+        )
+
     st.subheader(f"Adaptive future demand · next {forecast_horizon} days")
     future_daily = future_forecast.groupby("date", as_index=False)["prediction"].sum()
     future_daily = future_daily.rename(columns={"prediction": "forecast_units"})
@@ -269,6 +289,12 @@ with tab_inventory:
     sku_summary = sku_summary.merge(
         inventory, on=["store_id", "product_id"], how="left"
     )
+    sku_summary["stock_source"] = sku_summary["current_stock"].notna().map(
+        {True: "uploaded", False: "scenario"}
+    )
+    missing_stock = int(sku_summary["stock_source"].eq("scenario").sum())
+    if inventory_file is not None and missing_stock:
+        st.warning(f"{missing_stock} SKU(s) use scenario stock rather than uploaded stock.")
     sku_summary["current_stock"] = sku_summary["current_stock"].fillna(fallback_stock)
 
     rows = []
@@ -288,6 +314,7 @@ with tab_inventory:
             "forecast_lead_time_demand": round(row.forecast_lead_time_demand, 2),
             "recent_demand_std": round(row.demand_std_dev or 0.0, 2),
             "current_stock": row.current_stock,
+            "stock_source": row.stock_source,
             "days_of_cover": result["days_of_cover"],
             "reorder_point": result["reorder_point"],
             "suggested_order_qty": result["order_quantity"],
