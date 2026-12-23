@@ -2,7 +2,7 @@ import math
 
 import pytest
 
-from demandiq.inventory import reorder_recommendation
+from demandiq.inventory import overstock_status, reorder_recommendation
 
 
 def test_recommends_order_when_stock_is_below_reorder_point():
@@ -77,3 +77,19 @@ def test_zero_lead_time_has_no_variability_buffer():
     assert result["reorder_point"] == 16
     assert result["order_quantity"] == 16
     assert result["reorder_required"] is True
+
+
+@pytest.mark.parametrize("demand,stock,expected", [
+    (10, 301, "Excess cover"),
+    (10, 300, "Normal"),
+    (0, 1, "No forecast demand"),
+    (0, 0, "Normal"),
+])
+def test_overstock_status(demand, stock, expected):
+    assert overstock_status(demand, stock, 30) == expected
+
+
+@pytest.mark.parametrize("inputs", [(1, 2, 0), (-1, 2, 30), (1, math.inf, 30)])
+def test_overstock_rejects_invalid_inputs(inputs):
+    with pytest.raises(ValueError):
+        overstock_status(*inputs)
