@@ -19,7 +19,7 @@ from demandiq.backtesting import backtest_horizon
 from demandiq.benchmark import build_benchmark_report, build_benchmark_summary
 from demandiq.data import validate_inventory_frame, validate_sales_frame
 from demandiq.forecasting import forecast_demand
-from demandiq.inventory import reorder_recommendation
+from demandiq.inventory import overstock_status, reorder_recommendation
 from demandiq.uploads import map_columns, read_upload
 from scripts.make_demo_data import generate_demo_sales
 
@@ -106,6 +106,7 @@ with st.sidebar:
     st.divider()
     st.header("Inventory policy")
     lead_time = st.slider("Supplier lead time (days)", 1, 30, 7)
+    max_cover_days = st.slider("Maximum stock cover (days)", 7, 180, 60, 1)
     safety_days = st.slider("Extra safety buffer (days)", 0, 14, 3)
     service_level_z = st.select_slider(
         "Variability buffer multiplier",
@@ -319,6 +320,10 @@ with tab_inventory:
             "reorder_point": result["reorder_point"],
             "suggested_order_qty": result["order_quantity"],
             "stockout_risk": result["stockout_risk"],
+            "overstock_status": overstock_status(
+                float(row.forecast_lead_time_demand) / lead_time,
+                float(row.current_stock), max_cover_days,
+            ),
             "reorder_required": result["reorder_required"],
         })
     recommendations = pd.DataFrame(rows).sort_values(
@@ -327,10 +332,12 @@ with tab_inventory:
     )
     high_risk = int(recommendations["stockout_risk"].eq("High").sum())
     reorder_count = int(recommendations["reorder_required"].sum())
-    c1, c2, c3 = st.columns(3)
+    c1, c2, c3, c4 = st.columns(4)
     c1.metric("SKUs to reorder", reorder_count)
     c2.metric("High stockout-risk SKUs", high_risk)
     c3.metric("Inventory source", stock_source)
+    c4.metric("Excess / no-demand stock", int(recommendations["overstock_status"].ne("Normal").sum()))
+    st.caption("Excess cover uses forecast lead-time average demand and the selected cover limit.")
     st.dataframe(recommendations, use_container_width=True, hide_index=True)
     st.download_button(
         "Download replenishment plan",
