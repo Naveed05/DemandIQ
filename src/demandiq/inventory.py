@@ -64,3 +64,21 @@ def reorder_recommendation(
         "stockout_risk": risk,
         "reorder_required": reorder_required,
     }
+
+
+def overstock_status(
+    average_daily_demand: float, current_stock: float, max_cover_days: float
+) -> str:
+    """Flag excess cover separately from replenishment risk.
+
+    Positive stock with zero forecast demand is flagged separately because
+    days of cover is undefined. The threshold is a planning assumption.
+    """
+    values = (average_daily_demand, current_stock, max_cover_days)
+    if any(not math.isfinite(value) or value < 0 for value in values):
+        raise ValueError("Overstock inputs must be finite and non-negative.")
+    if max_cover_days == 0:
+        raise ValueError("Maximum cover days must be positive.")
+    if average_daily_demand == 0:
+        return "No forecast demand" if current_stock > 0 else "Normal"
+    return "Excess cover" if current_stock > average_daily_demand * max_cover_days else "Normal"

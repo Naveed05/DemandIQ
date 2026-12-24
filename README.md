@@ -17,6 +17,7 @@ DemandIQ is a portfolio-grade retail analytics MVP that turns daily SKU sales in
 - Applies a transparent adaptive forecast policy per SKU: Random Forest for smooth/erratic demand, Croston SBA for intermittent/lumpy demand, and zero forecast for no-demand history.
 - Generates adaptive multi-day forecasts per store/SKU: Random Forest for smooth/erratic demand, Croston SBA for intermittent/lumpy demand, and zero for no-demand histories.
 - Produces SKU-level replenishment suggestions using lead-time demand, a days-of-demand buffer, recent demand variability, stock cover, and stockout-risk bands.
+- Flags stock above a configurable maximum cover threshold and positive stock with zero forecast demand. Alerts are planning estimates based on forecast lead-time average demand, including scenario stock where applicable.
 - Exports forecast and replenishment tables as CSV.
 - Creates a human-readable Markdown benchmark insights report, identifying the best method per metric and comparing Random Forest WAPE with the strongest baseline.
 - Runs locally with Python or inside Docker.
