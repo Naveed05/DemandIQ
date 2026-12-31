@@ -1,4 +1,4 @@
-# DemandIQ v1.0 release candidate
+# DemandIQ v1.0.0 release notes
 
 ## What changed since the original portfolio MVP
 
@@ -15,9 +15,11 @@
 
 ## Release gate
 
-Final CI (Python 3.11/3.12 tests, Ruff, synthetic benchmark, Docker build and
-container health), a verified main branch, and a successful merge are required
-before calling this candidate a release. The local and Docker quickstart paths
+The functional release candidate passed Python 3.11/3.12 tests, Ruff,
+the synthetic benchmark, Docker build, and runtime health in
+[PR #18 CI](https://github.com/Naveed05/DemandIQ/actions/runs/52894874020).
+Version finalization requires the same checks to pass on the release PR and
+final main commit. The local and Docker quickstart paths
 are in the [README](../README.md) and [deployment guide](deployment.md).
 
 ## Known limitations

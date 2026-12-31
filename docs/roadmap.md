@@ -33,10 +33,10 @@
 - [x] Implement and independently evaluate empirical uncertainty; report undercoverage without claiming calibration guarantees
 - [x] CSV/Excel column mapping, templates, inventory alerts and exports
 - [x] Reproduce real-data horizon benchmarks and document error and coverage
-- [ ] Verify end-to-end acceptance tests, Docker runtime and deployment path on final release CI
-- [ ] Publish release notes after all acceptance checks pass
+- [x] Verify end-to-end acceptance tests, Docker runtime and deployment path ([PR #18 CI](https://github.com/Naveed05/DemandIQ/actions/runs/52894874020))
+- [x] Prepare [v1.0 release notes](release-notes-v1.md) and version metadata; final release requires successful main CI
 
-The original MVP status does not certify the expanded v1.0 release. See [the measured horizon benchmark](../reports/uci_horizons/README.md) for high forecast error and undercoverage at 30/90 days; production accuracy is outside the release claim.
+The expanded portfolio v1.0 checklist is implemented; the final release is gated on green main CI. See [the measured horizon benchmark](../reports/uci_horizons/README.md) for high forecast error and undercoverage at 30/90 days; production accuracy is outside the release claim.
 
 ## Optional extensions — outside the MVP release scope
 

@@ -15,6 +15,7 @@ if str(ROOT / "src") not in sys.path:
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from demandiq import __version__
 from demandiq.backtesting import backtest_horizon
 from demandiq.benchmark import build_benchmark_report, build_benchmark_summary
 from demandiq.data import validate_inventory_frame, validate_sales_frame
@@ -455,4 +456,6 @@ with tab_method:
     )
 
 st.divider()
-st.caption("DemandIQ · Portfolio MVP · Forecasts and reorder quantities are decision support, not purchase instructions.")
+st.caption(
+    f"DemandIQ v{__version__} · Portfolio decision support, not purchase instructions."
+)
