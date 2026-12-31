@@ -36,8 +36,8 @@ docker compose down
 ## Operational boundaries
 
 - The current app is a single-user portfolio MVP. It does not provide user authentication, role-based access, or tenant isolation.
-- Uploaded CSV data and analysis state are handled by the running Streamlit process; there is no database or durable upload storage. Restarting or replacing the container does not preserve an uploaded session.
-- The Compose file publishes port `8501` on the host. Keep the service on a trusted local network unless access controls are added.
+- Uploaded CSV/Excel data and analysis state are handled by the running Streamlit process; there is no database or durable upload storage. Restarting or replacing the container does not preserve an uploaded session.
+- The Compose file binds port `8501` to host loopback by default. Do not broaden the bind address unless access controls are added.
 - Do not expose the dashboard directly to the public internet. A public deployment needs TLS, authentication, network ingress restrictions, resource limits, monitoring, and an explicit data-retention policy.
 - Forecasts and replenishment quantities are decision-support estimates. Validate stock, open purchase orders, pack sizes, supplier constraints, and demand assumptions before acting on them.
 
