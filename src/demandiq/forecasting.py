@@ -158,55 +158,61 @@ def forecast_demand(
         model.fit(train[FEATURE_COLUMNS], train["sales"])
 
     forecast_rows: list[dict[str, object]] = []
-    for (store_id, product_id), group in featured.groupby(group_keys, sort=False):
-        pattern, method = series_metadata[(store_id, product_id)]
-        history = group.sort_values("date")["sales"].astype(float).tolist()
-        last_date = group["date"].max()
-        croston_prediction = (
-            croston_sba_forecast(history) if method == "croston_sba" else None
-        )
-
-        for step in range(1, horizon_days + 1):
-            forecast_date = last_date + pd.Timedelta(days=step)
-            if method == "random_forest":
-                if model is None:
-                    raise RuntimeError(
-                        "Random Forest strategy was selected without a fitted model."
-                    )
-                recent_seven = np.asarray(history[-7:], dtype=float)
-                row = {
-                    "day_of_week": forecast_date.day_of_week,
-                    "day_of_month": forecast_date.day,
-                    "month": forecast_date.month,
-                    "is_weekend": int(forecast_date.day_of_week in (5, 6)),
-                    "lag_1": history[-1],
-                    "lag_7": history[-7],
-                    "lag_14": history[-14],
-                    "lag_28": history[-28],
-                    "rolling_mean_7": float(recent_seven.mean()),
-                    "rolling_std_7": float(recent_seven.std(ddof=1)),
-                }
-                prediction = max(
-                    0.0,
-                    float(model.predict(pd.DataFrame([row], columns=FEATURE_COLUMNS))[0]),
-                )
-                history.append(prediction)
-            elif method == "croston_sba":
-                prediction = float(croston_prediction or 0.0)
-            else:
-                prediction = 0.0
-
-            forecast_rows.append(
-                {
-                    "date": forecast_date,
-                    "store_id": store_id,
-                    "product_id": product_id,
-                    "prediction": prediction,
-                    "forecast_step": step,
-                    "demand_pattern": pattern,
-                    "forecast_method": method,
-                }
+    histories = {}
+    last_dates = {}
+    fixed_predictions = {}
+    for key, group in featured.groupby(group_keys, sort=False):
+        _, method = series_metadata[key]
+        histories[key] = group["sales"].astype(float).tolist()
+        last_dates[key] = group["date"].max()
+        if method != "random_forest":
+            fixed_predictions[key] = (
+                float(croston_sba_forecast(histories[key]))
+                if method == "croston_sba"
+                else 0.0
             )
+
+    # Predict all recursive series together at each step. Each row still uses
+    # only its own observed and previously predicted values; batching avoids
+    # thousands of tiny scikit-learn prediction calls for long horizons.
+    for step in range(1, horizon_days + 1):
+        rf_keys = [key for key in histories if key in random_forest_series]
+        rows = []
+        for key in rf_keys:
+            history = histories[key]
+            date = last_dates[key] + pd.Timedelta(days=step)
+            recent_seven = np.asarray(history[-7:], dtype=float)
+            rows.append({
+                "day_of_week": date.day_of_week,
+                "day_of_month": date.day,
+                "month": date.month,
+                "is_weekend": int(date.day_of_week in (5, 6)),
+                "lag_1": history[-1],
+                "lag_7": history[-7],
+                "lag_14": history[-14],
+                "lag_28": history[-28],
+                "rolling_mean_7": float(recent_seven.mean()),
+                "rolling_std_7": float(recent_seven.std(ddof=1)),
+            })
+        predictions = dict(fixed_predictions)
+        if rf_keys:
+            if model is None:
+                raise RuntimeError("Random Forest strategy was selected without a fitted model.")
+            values = np.maximum(model.predict(pd.DataFrame(rows, columns=FEATURE_COLUMNS)), 0.0)
+            for key, value in zip(rf_keys, values, strict=True):
+                predictions[key] = float(value)
+                histories[key].append(float(value))
+        for key, prediction in predictions.items():
+            pattern, method = series_metadata[key]
+            forecast_rows.append({
+                "date": last_dates[key] + pd.Timedelta(days=step),
+                "store_id": key[0],
+                "product_id": key[1],
+                "prediction": prediction,
+                "forecast_step": step,
+                "demand_pattern": pattern,
+                "forecast_method": method,
+            })
 
     return pd.DataFrame(forecast_rows).sort_values(
         ["date", "store_id", "product_id"]
