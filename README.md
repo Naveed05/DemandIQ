@@ -2,7 +2,7 @@
 
 DemandIQ is a portfolio-grade retail analytics MVP that turns daily SKU sales into demand forecasts, model comparisons, and transparent replenishment recommendations. It includes a Streamlit dashboard, reusable Python package, reproducible benchmark workflow, public-dataset adapter, automated tests, and a Docker deployment path.
 
-> **Project status:** Working portfolio MVP. CI is configured for Python 3.11 and 3.12. The dashboard demo uses synthetic data, and a measured UCI Online Retail benchmark is included for a documented top-100 UK product slice. The report makes no claim of production accuracy.
+> **Project status:** Working portfolio MVP. CI is configured for Python 3.11 and 3.12. The dashboard demo uses synthetic data. The measured UCI Online Retail reports include both the legacy one-step benchmark and fixed-origin 7/14/30/90-day evaluation. Forecast error is high; see the limitations below.
 
 ## What it does
 
@@ -215,6 +215,21 @@ DemandIQ/
 └── compose.yaml
 ```
 
+## Multi-horizon accuracy and forecast uncertainty
+
+The dashboard supports 7, 14, 30 and 90-day forecasts and fixed-origin
+backtesting over the selected horizon. Select **Estimate daily forecast
+uncertainty** to generate optional per-SKU residual intervals. Two disjoint
+earlier holdouts calibrate the radius; the latest holdout measures observed
+coverage. Insufficient histories leave bounds unavailable. Undercoverage is
+reported, not hidden. Bounds are daily marginal diagnostics, not procurement
+service levels or aggregate prediction intervals.
+
+See the [measured UCI horizon benchmark](reports/uci_horizons/README.md) for
+reproduction commands, measured WAPE, observed interval coverage, and data
+selection limitations. The long-horizon intervals undercovered the 90% target;
+do not interpret them as guaranteed confidence bounds.
+
 ## Demand pattern segmentation
 
 The benchmark classifies each store/SKU using only dates before the validation window. Average demand interval (ADI) and the squared coefficient of variation of positive demand sizes (CV²) use conventional cutoffs of 1.32 and 0.49 to label smooth, erratic, intermittent, and lumpy series. A series with no positive training demand is labelled `no_demand`. The adaptive benchmark policy maps smooth/erratic series to Random Forest, intermittent/lumpy series to Croston SBA, and `no_demand` series to a zero forecast. Selection uses pre-validation training history—not holdout errors—so the final holdout remains an evaluation set. This is a transparent baseline policy, not a claim that these mappings are optimal for every retailer. The dashboard future forecast applies the same policy using each SKU's full observed history: Random Forest forecasts recursively, Croston SBA holds its final estimated rate across the requested horizon, and no-demand histories return zero.
@@ -224,7 +239,7 @@ The benchmark classifies each store/SKU using only dates before the validation w
 - Model: RandomForestRegressor with 160 trees, minimum leaf size 2, and fixed random seed.
 - Intermittent-demand method: Croston SBA with alpha=0.1, recalculated at each validation date using only prior observations; for future forecasts, its final rate is held constant across the requested horizon for intermittent/lumpy SKUs.
 - Features: calendar fields, lagged demand, and shifted rolling mean/standard deviation.
-- Evaluation: chronological rolling one-step-ahead holdout; the benchmark compares Random Forest, last-day naive, seven-day seasonal naive, and Croston SBA. The dashboard continues to display the seven-day seasonal-naive baseline.
+- Evaluation: chronological rolling one-step-ahead holdout; the benchmark compares Random Forest, last-day naive, seven-day seasonal naive, and Croston SBA. The dashboard reports fixed-origin horizon-matched adaptive metrics and offers the rolling one-step benchmark as an optional diagnostic.
 - Future forecasts: per-SKU adaptive policy selected from full observed history. Random Forest predictions are recursive and errors can compound; Croston SBA holds its final estimated rate constant across the horizon; no-demand histories return zero.
 - Inventory: lead-time demand plus configurable safety days and a demand-variability buffer. The z multiplier is an assumption, not a calibrated service-level guarantee.
 - Not yet modelled: purchase orders already in transit, supplier minimum order quantities, pack sizes, expiry, storage capacity, promotions, lost sales, stockout-censored demand, and supplier-specific lead-time uncertainty.
