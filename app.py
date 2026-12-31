@@ -20,6 +20,7 @@ from demandiq.benchmark import build_benchmark_report, build_benchmark_summary
 from demandiq.data import validate_inventory_frame, validate_sales_frame
 from demandiq.forecasting import forecast_demand
 from demandiq.inventory import overstock_status, reorder_recommendation
+from demandiq.uncertainty import attach_intervals, calibrate_intervals
 from demandiq.uploads import map_columns, read_upload
 from scripts.make_demo_data import generate_demo_sales
 
@@ -46,6 +47,12 @@ def cached_benchmark_report(
 ) -> tuple[dict[str, object], pd.DataFrame, pd.DataFrame]:
     """Cache benchmark outputs for unchanged data and validation settings."""
     return build_benchmark_report(sales_frame, validation_days=validation_window)
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def cached_intervals(sales_frame: pd.DataFrame, horizon_window: int):
+    """Estimate uncertainty only when requested, with an independent coverage check."""
+    return calibrate_intervals(sales_frame, horizon_window)
+
 
 def mapped_upload(upload, fields: list[str], prefix: str) -> pd.DataFrame:
     """Let users map source headers to the canonical schema."""
@@ -103,6 +110,10 @@ with st.sidebar:
     days = st.slider("Demo history (days)", 90, 365, 240, 15)
     validation_days = st.slider("One-step benchmark window (days)", 7, 56, 28, 7)
     forecast_horizon = st.selectbox("Forecast horizon (days)", [7, 14, 30, 90], index=1)
+    show_intervals = st.checkbox(
+        "Estimate daily forecast uncertainty", value=False,
+        help="Uses two earlier non-overlapping calibration windows and a separate test window.",
+    )
     st.divider()
     st.header("Inventory policy")
     lead_time = st.slider("Supplier lead time (days)", 1, 30, 7)
@@ -141,6 +152,22 @@ except (ValueError, TypeError, pd.errors.ParserError) as exc:
 
 st.caption(f"Data source: **{data_label}** · {sales['store_id'].nunique()} locations · "
            f"{sales['product_id'].nunique()} products · {len(sales):,} daily rows")
+
+if sales.groupby(["store_id", "product_id"])["date"].max().nunique() > 1:
+    st.warning(
+        "SKU histories end on different dates. Forecasts and lead-time plans start after "
+        "each SKU's last recorded day; refresh stale histories before interpreting totals."
+    )
+
+interval_metrics = None
+interval_calibration = None
+if show_intervals:
+    try:
+        with st.spinner("Estimating and checking historical forecast uncertainty..."):
+            interval_calibration, interval_metrics = cached_intervals(sales, forecast_horizon)
+            future_forecast = attach_intervals(future_forecast, interval_calibration)
+    except ValueError as exc:
+        st.warning(f"Forecast uncertainty unavailable: {exc}")
 
 evaluation_predictions = None
 try:
@@ -226,6 +253,23 @@ with tab_forecast:
                 title="Adaptive forecasts across all store/product series"),
         use_container_width=True,
     )
+    if interval_metrics is not None:
+        st.subheader("Empirical daily forecast intervals")
+        coverage = interval_metrics["observed_coverage"]
+        st.caption(
+            f"Nominal level: {interval_metrics['nominal_level']:.0%} · "
+            f"Independent holdout coverage: {coverage:.1%} · "
+            f"{int(interval_metrics['validated_series'])} of "
+            f"{int(interval_metrics['total_series'])} series covered by calibration · "
+            f"{int(interval_metrics['validation_points'])} test predictions."
+        )
+        if coverage < interval_metrics["nominal_level"]:
+            st.warning("Observed coverage is below the nominal level. Treat bounds cautiously.")
+        st.caption(
+            "These are per-SKU marginal daily intervals, not a guarantee or a range for "
+            "aggregated demand. Missing bounds indicate insufficient calibration history."
+        )
+        st.dataframe(interval_calibration, use_container_width=True, hide_index=True)
     method_mix = (
         future_forecast[["store_id", "product_id", "forecast_method"]]
         .drop_duplicates()
@@ -296,7 +340,7 @@ with tab_inventory:
     missing_stock = int(sku_summary["stock_source"].eq("scenario").sum())
     if inventory_file is not None and missing_stock:
         st.warning(f"{missing_stock} SKU(s) use scenario stock rather than uploaded stock.")
-    sku_summary["current_stock"] = sku_summary["current_stock"].fillna(fallback_stock)
+    sku_summary["current_stock"] = sku_summary["current_stock"].astype(float).fillna(fallback_stock)
 
     rows = []
     for row in sku_summary.itertuples(index=False):
