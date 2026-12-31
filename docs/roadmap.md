@@ -29,14 +29,14 @@
 
 - [x] 7/14/30/90-day future forecast selection and forecast-based lead-time replenishment
 - [x] Fixed-origin horizon evaluation engine with series coverage
-- [ ] Verify dashboard horizon evaluation and insufficient-history behavior
-- [ ] Validate uncertainty on independent historical origins
-- [ ] CSV/Excel column mapping, templates, inventory alerts and exports
-- [ ] Reproduce real-data horizon benchmarks and document error and coverage
-- [ ] Verify end-to-end acceptance tests, Docker runtime and deployment path
+- [x] Verify dashboard horizon evaluation and insufficient-history behavior (Streamlit AppTest)
+- [x] Implement and independently evaluate empirical uncertainty; report undercoverage without claiming calibration guarantees
+- [x] CSV/Excel column mapping, templates, inventory alerts and exports
+- [x] Reproduce real-data horizon benchmarks and document error and coverage
+- [ ] Verify end-to-end acceptance tests, Docker runtime and deployment path on final release CI
 - [ ] Publish release notes after all acceptance checks pass
 
-The original MVP status does not certify the expanded v1.0 release.
+The original MVP status does not certify the expanded v1.0 release. See [the measured horizon benchmark](../reports/uci_horizons/README.md) for high forecast error and undercoverage at 30/90 days; production accuracy is outside the release claim.
 
 ## Optional extensions — outside the MVP release scope
 
