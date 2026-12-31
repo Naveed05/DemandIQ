@@ -1,8 +1,8 @@
 # DemandIQ — Retail Demand Forecasting & Inventory Intelligence
 
-DemandIQ is a portfolio-grade retail analytics MVP that turns daily SKU sales into demand forecasts, model comparisons, and transparent replenishment recommendations. It includes a Streamlit dashboard, reusable Python package, reproducible benchmark workflow, public-dataset adapter, automated tests, and a Docker deployment path.
+DemandIQ is a portfolio-grade retail analytics application that turns daily SKU sales into demand forecasts, model comparisons, and transparent replenishment recommendations. It includes a Streamlit dashboard, reusable Python package, reproducible benchmark workflow, public-dataset adapter, automated tests, and a Docker deployment path.
 
-> **Project status:** Working portfolio MVP. CI is configured for Python 3.11 and 3.12. The dashboard demo uses synthetic data. The measured UCI Online Retail reports include both the legacy one-step benchmark and fixed-origin 7/14/30/90-day evaluation. Forecast error is high; see the limitations below.
+> **Project status:** Portfolio v1.0. CI is configured for Python 3.11 and 3.12. The dashboard demo uses synthetic data. The measured UCI Online Retail reports include both the legacy one-step benchmark and fixed-origin 7/14/30/90-day evaluation. Forecast error is high; see the limitations below.
 
 ## What it does
 
@@ -246,6 +246,6 @@ The benchmark classifies each store/SKU using only dates before the validation w
 
 ## Limitations and intended use
 
-DemandIQ is an educational/portfolio decision-support MVP, not a validated production replenishment system. Validate data quality, forecast performance, stock counts, and operational constraints before making purchasing decisions. Synthetic demo metrics are only for exercising the application and are not evidence of real retailer performance.
+DemandIQ is an educational/portfolio decision-support application, not a validated production replenishment system. Validate data quality, forecast performance, stock counts, and operational constraints before making purchasing decisions. Synthetic demo metrics are only for exercising the application and are not evidence of real retailer performance.
 
-See [the engineering roadmap](docs/roadmap.md) for what is implemented and what remains.
+See [the engineering roadmap](docs/roadmap.md) and [v1.0 release notes](docs/release-notes-v1.md) for completed work and limitations.
